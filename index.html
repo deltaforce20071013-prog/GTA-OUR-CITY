@@ -1,0 +1,288 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>GTA: OUR CITY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;color:white;
+font-weight:bold;text-shadow:2px 2px 4px black;z-index:5}
+#joystick{position:fixed;bottom:25px;left:20px;width:120px;
+height:120px;border-radius:50%;background:#ffffff55;
+border:3px solid white;z-index:10;touch-action:none}
+#stick{position:absolute;top:35px;left:35px;width:44px;
+height:44px;border-radius:50%;background:white}
+button{position:fixed;right:25px;width:75px;height:75px;
+border-radius:50%;background:#172c45;color:white;
+border:3px solid white;font-weight:bold;z-index:10}
+#jump{bottom:120px}
+#run{bottom:30px}
+</style>
+</head>
+<body>
+<div id="hud">
+<h2>GTA: OUR CITY</h2>
+💵 $500 | ❤️ 100
+</div>
+
+<div id="joystick"><div id="stick"></div></div>
+<button id="jump">JUMP</button>
+<button id="run">RUN</button>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,60,180);
+
+const camera=new THREE.PerspectiveCamera(
+65,innerWidth/innerHeight,0.1,500
+);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x445533,2));
+
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(30,60,30);
+sun.castShadow=true;
+scene.add(sun);
+
+function material(color){
+return new THREE.MeshStandardMaterial({color});
+}
+
+function cube(w,h,d,color,x,y,z){
+const mesh=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),
+material(color)
+);
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+mesh.receiveShadow=true;
+scene.add(mesh);
+return mesh;
+}
+
+// Yer
+const ground=cube(400,.2,400,0x548447,0,-.2,0);
+
+// Asosiy yo'llar
+cube(18,.1,400,0x292d32,0,0,0);
+cube(400,.1,18,0x292d32,0,0,0);
+
+// Yo'l chiziqlari
+for(let i=-180;i<180;i+=10){
+cube(.3,.12,4,0xffd447,0,.08,i);
+cube(4,.12,.3,0xffd447,i,.08,0);
+}
+
+// Shahar binolari
+const colors=[0xb8b8b8,0xc6b69c,0x899ca8,0xd4d0c7];
+
+for(let x=-4;x<=4;x++){
+for(let z=-4;z<=4;z++){
+if(x===0||z===0)continue;
+
+let h=10+Math.random()*25;
+let color=colors[Math.floor(Math.random()*colors.length)];
+
+cube(
+12,h,12,color,
+x*30,h/2,z*30
+);
+}
+}
+
+// Daraxtlar
+for(let i=0;i<45;i++){
+let x=(Math.random()-.5)*180;
+let z=(Math.random()-.5)*180;
+
+if(Math.abs(x)<13||Math.abs(z)<13)continue;
+
+cube(.6,3,.6,0x70452b,x,1.5,z);
+
+const tree=new THREE.Mesh(
+new THREE.SphereGeometry(2,8,8),
+material(0x28753a)
+);
+tree.position.set(x,4,z);
+scene.add(tree);
+}
+
+// Qahramon
+const player=new THREE.Group();
+scene.add(player);
+
+cubePlayer();
+
+function cubePlayer(){
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(1,1.4,.6),
+material(0x1765b2)
+);
+body.position.y=1.2;
+player.add(body);
+
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.35,16,16),
+material(0xe5aa80)
+);
+head.position.y=2.15;
+player.add(head);
+
+for(let x of [-.25,.25]){
+const leg=new THREE.Mesh(
+new THREE.BoxGeometry(.3,.8,.35),
+material(0x222b3a)
+);
+leg.position.set(x,.4,0);
+player.add(leg);
+}
+}
+
+// Mashinalar
+function car(x,z,color){
+const group=new THREE.Group();
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(2,1,4),
+material(color)
+);
+body.position.y=.8;
+group.add(body);
+
+const top=new THREE.Mesh(
+new THREE.BoxGeometry(1.5,.8,2),
+material(0x526b80)
+);
+top.position.set(0,1.65,0);
+group.add(top);
+
+group.position.set(x,0,z);
+scene.add(group);
+}
+
+car(5,5,0xd52e2e);
+car(-6,-8,0x1756bd);
+car(7,-20,0xe6dfd2);
+
+// Boshqaruv
+let moveX=0,moveY=0;
+let speed=5;
+let running=false;
+let jumping=false;
+let jumpPower=0;
+
+const joystick=document.getElementById("joystick");
+const stick=document.getElementById("stick");
+
+joystick.addEventListener("pointerdown",e=>{
+joystick.setPointerCapture(e.pointerId);
+moveJoystick(e);
+});
+
+joystick.addEventListener("pointermove",e=>{
+if(e.buttons)moveJoystick(e);
+});
+
+function moveJoystick(e){
+const r=joystick.getBoundingClientRect();
+let x=e.clientX-r.left-r.width/2;
+let y=e.clientY-r.top-r.height/2;
+let len=Math.hypot(x,y);
+if(len>40){x=x/len*40;y=y/len*40}
+moveX=x/40;
+moveY=y/40;
+stick.style.transform=`translate(${x}px,${y}px)`;
+}
+
+function stopJoystick(){
+moveX=0;moveY=0;
+stick.style.transform="translate(0,0)";
+}
+joystick.addEventListener("pointerup",stopJoystick);
+joystick.addEventListener("pointercancel",stopJoystick);
+
+document.getElementById("run").onpointerdown=()=>running=true;
+document.getElementById("run").onpointerup=()=>running=false;
+document.getElementById("run").onpointercancel=()=>running=false;
+
+document.getElementById("jump").onpointerdown=()=>{
+if(!jumping){
+jumping=true;
+jumpPower=7;
+}
+};
+
+// Klaviatura
+const keys={};
+onkeydown=e=>keys[e.key.toLowerCase()]=true;
+onkeyup=e=>keys[e.key.toLowerCase()]=false;
+
+const clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+
+let dt=Math.min(clock.getDelta(),.05);
+
+let x=moveX+(keys.d?1:0)-(keys.a?1:0);
+let z=moveY+(keys.s?1:0)-(keys.w?1:0);
+
+let length=Math.hypot(x,z);
+if(length>1){x/=length;z/=length}
+
+let currentSpeed=running||keys.shift?10:5;
+
+if(Math.abs(x)+Math.abs(z)>.01){
+player.position.x+=x*currentSpeed*dt;
+player.position.z+=z*currentSpeed*dt;
+player.rotation.y=Math.atan2(-x,-z);
+}
+
+if(jumping){
+player.position.y+=jumpPower*dt;
+jumpPower-=18*dt;
+if(player.position.y<=0){
+player.position.y=0;
+jumping=false;
+}
+}
+
+const offset=new THREE.Vector3(0,6,10);
+offset.applyAxisAngle(
+new THREE.Vector3(0,1,0),
+player.rotation.y
+);
+
+const target=player.position.clone().add(offset);
+camera.position.lerp(target,.1);
+camera.lookAt(
+player.position.x,
+player.position.y+1.5,
+player.position.z
+);
+
+renderer.render(scene,camera);
+}
+
+animate();
+
+onresize=()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+};
+</script>
+</body>
+</html>
